@@ -1,23 +1,51 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageCircle, X, Send, Bot, User, Loader2 } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User } from 'lucide-react';
 
-const OLLAMA_API_URL = 'http://localhost:11434/api/generate';
+// Pre-defined responses for when Ollama is not available
+const predefinedResponses = {
+  greetings: ["Hi! I'm Niket's AI assistant. I can tell you about Niket's skills, projects, and experience. What would you like to know?", "Hello! How can I help you learn more about Niket today?"],
+  skills: "Niket is skilled in:\n\n🖥️ Frontend: React.js, JavaScript, Tailwind CSS, Bootstrap\n⚙️ Backend: Node.js, Express.js, MongoDB\n🛠️ Other: Git, SQL, Linux\n\nHe's passionate about building modern web applications and is continuously learning new technologies!",
+  projects: "Niket has built some exciting projects:\n\n🥬 Veggie Mart - A grocery e-commerce website with product filtering, shopping cart, and responsive UI built with React, Vite, and Tailwind CSS.\n\n🏟️ Turf Booking App - A comprehensive turf booking platform with booking management, interactive dashboards, and slot selection built with React and Bootstrap.\n\nWould you like more details about any of these projects?",
+  experience: "Niket's work experience:\n\n🏢 Ukvalley Technologies (Nov 2025 - Present)\nReact Developer Intern\n• Building landing pages and websites for domestic and international clients\n• Creating reusable React components\n\n🏢 Infinity Techno Solutions (Jul 2025 - Oct 2025)\nDeveloper Intern\n• Built a turf booking application\n• Created dashboards and booking UI",
+  contact: "You can reach Niket through:\n\n📧 Email: bniket2107@gmail.com\n💼 LinkedIn: linkedin.com/in/bniket2107\n💻 GitHub: github.com/bniket2107\n📍 Location: Nashik, Maharashtra, India\n\nFeel free to reach out for collaborations or opportunities!",
+  about: "Niket Bhalerao is a React Developer Intern based in Nashik, Maharashtra. He's passionate about building modern, scalable, and user-friendly web applications using React, Tailwind CSS, and modern frontend technologies. He's currently working at Ukvalley Technologies and is growing as a MERN stack developer.",
+  default: "I can help you learn about Niket's skills, projects, experience, or contact information. What would you like to know?"
+};
 
-const SYSTEM_PROMPT = `You are an AI assistant for Niket Bhalerao's portfolio website. You help visitors learn about Niket.
+const getResponse = (message) => {
+  const lowerMessage = message.toLowerCase();
 
-About Niket:
-- Name: Niket Bhalerao
-- Role: React Developer Intern
-- Skills: React.js, JavaScript, Tailwind CSS, Bootstrap, Node.js, Express.js, MongoDB, Git, SQL, Linux
-- Projects:
-  1. Veggie Mart - Grocery e-commerce website with product filtering, cart, responsive UI (React, Vite, Tailwind CSS). Live at: https://veggie-mart-two.vercel.app/
-  2. Turf Booking App - Turf booking platform with booking system, dashboards, slot selection (React, Bootstrap). Live at: https://turf-book-wfyq.vercel.app/
-- Experience:
-  1. React Developer Intern at Ukvalley Technologies - Built landing pages, created reusable components, API integration
-  2. Frontend Developer Intern at Infinity Techno Solutions - Built turf booking app, created dashboards and booking UI
+  if (lowerMessage.match(/^(hi|hello|hey|howdy|greetings)/)) {
+    return predefinedResponses.greetings[Math.floor(Math.random() * predefinedResponses.greetings.length)];
+  }
 
-Keep responses concise, friendly, and helpful. If asked about something not related to Niket, politely redirect the conversation back to Niket's portfolio, skills, or projects.`;
+  if (lowerMessage.includes('skill') || lowerMessage.includes('technology') || lowerMessage.includes('tech stack') || lowerMessage.includes('what do you know')) {
+    return predefinedResponses.skills;
+  }
+
+  if (lowerMessage.includes('project') || lowerMessage.includes('work') || lowerMessage.includes('portfolio') || lowerMessage.includes('veggie') || lowerMessage.includes('turf')) {
+    return predefinedResponses.projects;
+  }
+
+  if (lowerMessage.includes('experience') || lowerMessage.includes('job') || lowerMessage.includes('internship') || lowerMessage.includes('work history') || lowerMessage.includes('ukvalley') || lowerMessage.includes('infinity')) {
+    return predefinedResponses.experience;
+  }
+
+  if (lowerMessage.includes('contact') || lowerMessage.includes('email') || lowerMessage.includes('reach') || lowerMessage.includes('linkedin') || lowerMessage.includes('github') || lowerMessage.includes('phone')) {
+    return predefinedResponses.contact;
+  }
+
+  if (lowerMessage.includes('about') || lowerMessage.includes('who is') || lowerMessage.includes('tell me about niket') || lowerMessage.includes('introduction')) {
+    return predefinedResponses.about;
+  }
+
+  if (lowerMessage.includes('help') || lowerMessage.includes('what can you')) {
+    return "I can tell you about:\n\n• Niket's skills and technologies\n• His projects (Veggie Mart, Turf Booking App)\n• Work experience\n• Contact information\n\nJust ask me anything!";
+  }
+
+  return predefinedResponses.default;
+};
 
 const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,7 +56,6 @@ const Chatbot = () => {
     },
   ]);
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -39,48 +66,19 @@ const Chatbot = () => {
     scrollToBottom();
   }, [messages]);
 
-  const sendMessage = async (e) => {
+  const sendMessage = (e) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    if (!input.trim()) return;
 
     const userMessage = input.trim();
     setInput('');
     setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
-    setIsLoading(true);
 
-    try {
-      const response = await fetch(OLLAMA_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama3.2',
-          prompt: `${SYSTEM_PROMPT}\n\nUser: ${userMessage}\nAssistant:`,
-          stream: false,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to connect to Ollama');
-      }
-
-      const data = await response.json();
-      const assistantMessage = data.response || "I'm sorry, I couldn't process that request.";
-
-      setMessages((prev) => [...prev, { role: 'assistant', content: assistantMessage }]);
-    } catch (error) {
-      console.error('Chatbot error:', error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: "I'm currently offline. Make sure Ollama is running locally with the llama3.2 model. In the meantime, feel free to explore Niket's portfolio!",
-        },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
+    // Simulate typing delay for better UX
+    setTimeout(() => {
+      const response = getResponse(userMessage);
+      setMessages((prev) => [...prev, { role: 'assistant', content: response }]);
+    }, 500);
   };
 
   return (
@@ -163,16 +161,6 @@ const Chatbot = () => {
                   </div>
                 </motion.div>
               ))}
-              {isLoading && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex items-center gap-2 text-gray-400"
-                >
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm">Thinking...</span>
-                </motion.div>
-              )}
               <div ref={messagesEndRef} />
             </div>
 
@@ -183,12 +171,12 @@ const Chatbot = () => {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask about Niket..."
+                  placeholder="Ask about skills, projects, experience..."
                   className="flex-1 px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-400 focus:outline-none focus:border-cyan-400 transition-colors text-sm"
                 />
                 <motion.button
                   type="submit"
-                  disabled={isLoading || !input.trim()}
+                  disabled={!input.trim()}
                   className="p-2 gradient-bg rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
